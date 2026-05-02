@@ -1,0 +1,68 @@
+{
+  "name": "@scan5/ai-guard",
+  "version": "0.1.0",
+  "description": "CLI-first AI security scanner",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.js"
+    },
+    "./sdk": {
+      "types": "./dist/sdk/index.d.ts",
+      "require": "./dist/sdk/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "ai-guard": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "benchmark": "npm run build && node dist/benchmarks/scan-benchmark.js",
+    "benchmark:phase6": "npm run build && node dist/benchmarks/phase6-load-test.js",
+    "clean": "rm -rf dist .tsbuildinfo",
+    "dev": "npm run build -- --watch",
+    "test": "npm run build && node --test \"dist/tests/**/*.test.js\"",
+    "test:unit": "npm run build && node --test \"dist/tests/unit/**/*.test.js\"",
+    "test:integration": "npm run build && node --test \"dist/tests/integration/**/*.test.js\"",
+    "test:contracts": "npm run build && node --test \"dist/tests/unit/contracts.test.js\" \"dist/tests/integration/phase1-contracts.integration.test.js\"",
+    "test:quality": "npm run build && node --test \"dist/tests/unit/phase8-quality-gates.test.js\"",
+    "verify": "bash scripts/verify.sh",
+    "verify:fast": "bash scripts/verify.sh --skip-benchmark",
+    "publish:check": "bash scripts/publish.sh --dry-run",
+    "smoke:release": "bash scripts/smoke-release.sh",
+    "release:prepare": "npm run verify && npm run publish:check && npm run smoke:release",
+    "release:canary:prepare": "npm run release:prepare",
+    "release:canary:help": "echo 'Tag and push a canary: git tag v0.1.0-rc.1 && git push origin v0.1.0-rc.1'",
+    "release:promote:help": "echo 'Use GitHub Actions workflow: Promote Canary To Latest (workflow_dispatch).'",
+    "start": "node dist/cli.js",
+    "scan": "node dist/cli.js scan",
+    "prepare": "npm run build"
+  },
+  "keywords": [
+    "cli",
+    "security",
+    "scanner",
+    "ai"
+  ],
+  "dependencies": {
+    "commander": "^12.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

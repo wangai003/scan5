@@ -1,0 +1,15 @@
+AI Guard Production CLI Run
+GeneratedAt: 2026-05-02T09:35:25.273Z
+Target: /Users/apple/projects/scan5/src
+TotalIssues: 50
+Critical: 23
+High: 27
+Medium: 0
+Low: 0
+DiscoveredFiles: 102
+ScannedFiles: 99
+ElapsedMs: 106
+Artifacts:
+- reports/production-scan.html
+- reports/production-scan.json
+- reports/production-scan.sarif

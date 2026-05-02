@@ -1,0 +1,235 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "release/**"]
+  pull_request:
+    branches: ["main", "release/**"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  # ── Gate 1: Build ──────────────────────────────────────────────────────────
+  build:
+    name: TypeScript Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+
+  # ── Gate 2: Unit tests ────────────────────────────────────────────────────
+  unit:
+    name: Unit Tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Run unit tests
+        run: node --test "dist/tests/unit/**/*.test.js" 2>&1 | tee unit-results.txt
+      - name: Assert all unit tests pass
+        run: |
+          FAIL=$(grep -E "^ℹ fail" unit-results.txt | awk '{print $3}')
+          echo "Failed unit tests: $FAIL"
+          [ "$FAIL" = "0" ] || (echo "UNIT GATE FAILED" && exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unit-results
+          path: unit-results.txt
+
+  # ── Gate 3: Contract tests ────────────────────────────────────────────────
+  contracts:
+    name: Contract Tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Run contract tests
+        run: node --test "dist/tests/unit/contracts.test.js" "dist/tests/integration/phase1-contracts.integration.test.js" 2>&1 | tee contract-results.txt
+      - name: Assert all contract tests pass
+        run: |
+          FAIL=$(grep -E "^ℹ fail" contract-results.txt | awk '{print $3}')
+          [ "$FAIL" = "0" ] || (echo "CONTRACT GATE FAILED" && exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contract-results
+          path: contract-results.txt
+
+  # ── Gate 4: Integration tests ─────────────────────────────────────────────
+  integration:
+    name: Integration Tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Run integration tests
+        run: node --test "dist/tests/integration/**/*.test.js" 2>&1 | tee integration-results.txt
+      - name: Assert all integration tests pass
+        run: |
+          FAIL=$(grep -E "^ℹ fail" integration-results.txt | awk '{print $3}')
+          [ "$FAIL" = "0" ] || (echo "INTEGRATION GATE FAILED" && exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-results
+          path: integration-results.txt
+
+  # ── Gate 5: Benchmark / SLO gate ─────────────────────────────────────────
+  benchmark:
+    name: Benchmark SLO Gate
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Run benchmark load test
+        run: node dist/benchmarks/phase6-load-test.js 2>&1 | tee benchmark-results.txt
+      - name: Enforce SLO thresholds
+        run: |
+          node -e "
+            const fs = require('fs');
+            const raw = fs.readFileSync('docs/operations/phase6-load-test-results.json','utf8');
+            const r = JSON.parse(raw);
+            const SLO = { staticThroughputFilesPerSecMin: 50, staticP95LatencyMsMax: 100, runtimeEventSuccessRateMin: 0.99 };
+            let ok = true;
+            if (r.staticMetrics.throughputFilesPerSec < SLO.staticThroughputFilesPerSecMin) { console.error('FAIL throughput ' + r.staticMetrics.throughputFilesPerSec); ok = false; }
+            if (r.staticMetrics.p95FileLatencyMs > SLO.staticP95LatencyMsMax) { console.error('FAIL p95 latency ' + r.staticMetrics.p95FileLatencyMs); ok = false; }
+            if (r.runtimeMetrics.successRate < SLO.runtimeEventSuccessRateMin) { console.error('FAIL runtime success rate ' + r.runtimeMetrics.successRate); ok = false; }
+            if (!ok) process.exit(1);
+            console.log('All SLO thresholds met');
+          "
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-results
+          path: |
+            benchmark-results.txt
+            docs/operations/phase6-load-test-results.json
+
+  # ── Gate 6: Quality thresholds (FP rate + latency) ────────────────────────
+  quality:
+    name: Quality Gate
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Run quality gate tests
+        run: node --test "dist/tests/unit/phase8-quality-gates.test.js" 2>&1 | tee quality-results.txt
+      - name: Assert quality gates pass
+        run: |
+          FAIL=$(grep -E "^ℹ fail" quality-results.txt | awk '{print $3}')
+          [ "$FAIL" = "0" ] || (echo "QUALITY GATE FAILED" && exit 1)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-results
+          path: quality-results.txt
+
+  # ── Gate 7: Reporting outputs (SARIF + delta) ───────────────────────────
+  reporting:
+    name: Reporting Outputs
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - name: Generate baseline report
+        run: |
+          node dist/cli.js scan src/tests/fixtures/safe --json reports/ci-baseline.json
+      - name: Generate SARIF and delta report
+        run: |
+          node dist/cli.js scan src --sarif reports/ci-report.sarif --json reports/ci-report.json --baseline reports/ci-baseline.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reporting-artifacts
+          path: |
+            reports/ci-baseline.json
+            reports/ci-report.json
+            reports/ci-report.sarif
+
+  # ── Summary gate (required status check) ─────────────────────────────────
+  ci-pass:
+    name: CI Pass
+    needs: [unit, contracts, integration, benchmark, quality, reporting]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Fail if any gate failed
+        run: |
+          RESULTS='${{ toJSON(needs) }}'
+          echo "$RESULTS" | node -e "
+            const data = JSON.parse(require('fs').readFileSync('/dev/stdin','utf8'));
+            const failed = Object.entries(data).filter(([,v]) => v.result !== 'success').map(([k]) => k);
+            if (failed.length) { console.error('Failed gates:', failed.join(', ')); process.exit(1); }
+            console.log('All CI gates passed');
+          "

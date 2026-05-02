@@ -1,0 +1,2 @@
+[console_scripts]
+scan5 = aiscan.cli:main

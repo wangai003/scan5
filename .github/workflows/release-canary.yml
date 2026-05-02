@@ -1,0 +1,94 @@
+name: Release Canary
+
+on:
+  push:
+    tags:
+      - "v*-rc.*"
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: "22"
+
+concurrency:
+  group: canary-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify RC Candidate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Validate tag matches package version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "Tag version ($TAG_VERSION) does not match package.json version ($PKG_VERSION)"
+            exit 1
+          fi
+      - name: Run full verification gates
+        run: npm run verify
+      - name: Build and run release smoke test (CLI + SDK)
+        run: npm run smoke:release
+
+  publish-npm-next:
+    name: Publish RC To npm next
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Publish to npm dist-tag next
+        run: npm publish --access public --tag next
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Show dist-tags after publish
+        run: npm dist-tag ls ai-guard
+
+  create-prerelease:
+    name: Create GitHub Pre-release
+    needs: [verify, publish-npm-next]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate prerelease notes
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/}"
+          {
+            echo "# ${VERSION}"
+            echo ""
+            echo "## Canary Release"
+            echo "- Published to npm dist-tag: next"
+            echo "- Intended for staged rollout and real-world validation"
+            echo ""
+            echo "## Verification"
+            echo "- npm run verify"
+            echo "- npm run smoke:release"
+            echo ""
+            echo "## Install Canary"
+            echo "- npm install ai-guard@next"
+          } > RELEASE_NOTES.md
+      - name: Create prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          prerelease: true
+          body_path: RELEASE_NOTES.md
+          generate_release_notes: true

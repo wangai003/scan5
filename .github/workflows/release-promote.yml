@@ -1,0 +1,45 @@
+name: Promote Canary To Latest
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Canary version to promote (example: 0.1.0-rc.1)"
+        required: true
+        type: string
+      packageName:
+        description: "npm package name"
+        required: false
+        default: "ai-guard"
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+
+concurrency:
+  group: promote-${{ inputs.packageName }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Promote dist-tag to latest
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          registry-url: "https://registry.npmjs.org"
+      - name: Validate canary exists
+        run: npm view "${{ inputs.packageName }}@${{ inputs.version }}" version
+      - name: Show dist-tags before promotion
+        run: npm dist-tag ls "${{ inputs.packageName }}"
+      - name: Promote canary to latest
+        run: npm dist-tag add "${{ inputs.packageName }}@${{ inputs.version }}" latest
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Show dist-tags after promotion
+        run: npm dist-tag ls "${{ inputs.packageName }}"

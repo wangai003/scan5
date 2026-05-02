@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+    tags-ignore:
+      - "v*-rc.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  verify:
+    name: Verify Release Candidate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run full verification gates
+        run: npm run verify
+      - name: Build and run release smoke test (CLI + SDK)
+        run: npm run smoke:release
+
+  publish-npm:
+    name: Publish To npm
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Publish package
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  create-release:
+    name: Create GitHub Release
+    needs: [verify, publish-npm]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate changelog stub
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/}"
+          {
+            echo "# ${VERSION}"
+            echo ""
+            echo "## Release Summary"
+            echo "- SDK and CLI release"
+            echo "- Includes CI quality gates and production readiness checks"
+            echo ""
+            echo "## Verification"
+            echo "- npm run verify"
+            echo "- npm run smoke:release"
+          } > RELEASE_NOTES.md
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          generate_release_notes: true

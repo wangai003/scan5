@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-05-01T15:09:14.430Z",
+  "command": "npm run benchmark:phase6",
+  "slo": {
+    "staticThroughputFilesPerSecMin": 50,
+    "staticP95LatencyMsMax": 100,
+    "runtimeEventSuccessRateMin": 0.99,
+    "runtimeRetryRateMax": 0.2
+  },
+  "staticMetrics": {
+    "throughputFilesPerSec": 5632.35,
+    "p95FileLatencyMs": 6.08,
+    "cacheHitRate": 0.996,
+    "peakQueueDepth": 31
+  },
+  "runtimeMetrics": {
+    "successRate": 1,
+    "retryRate": 0.003,
+    "deadLetters": 0,
+    "backpressureRejects": 0,
+    "elapsedMs": 1.91
+  },
+  "pass": {
+    "staticThroughput": true,
+    "staticLatency": true,
+    "runtimeSuccessRate": true,
+    "runtimeRetryRate": true
+  }
+}

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scan5"
+version = "0.1.0"
+description = "Production-grade AI security scanner with plugin-based detections"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Scan5 Engineering" }]
+dependencies = []
+
+[project.scripts]
+scan5 = "aiscan.cli:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["aiscan*"]
