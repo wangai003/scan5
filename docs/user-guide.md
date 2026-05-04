@@ -130,6 +130,22 @@ ai-guard scan ./repo --subdir packages/security
 
 ## 6.4 Scan a Public GitHub Repository
 
+First authenticate so repository access is tied to your GitHub identity:
+
+```bash
+ai-guard auth login
+```
+
+This opens GitHub device login: you visit the shown URL, enter the one-time code, approve access, and return to the terminal.
+
+Optional: list repositories you can access:
+
+```bash
+ai-guard repo list
+```
+
+Then scan a specific repository URL:
+
 ```bash
 ai-guard scan https://github.com/owner/repo
 ```
@@ -148,7 +164,16 @@ ai-guard scan https://github.com/owner/repo --ref main --subdir src
 
 ## 6.7 Scan a Private GitHub Repository
 
-You can authenticate using environment variables.
+You must authenticate first and then scan.
+
+Recommended (no manual token handling):
+
+```bash
+ai-guard auth login
+ai-guard scan https://github.com/owner/private-repo
+```
+
+Advanced fallback (for CI or non-interactive environments):
 
 Supported default token names:
 
@@ -158,8 +183,12 @@ Supported default token names:
 Or use custom token variable name:
 
 ```bash
-ai-guard scan https://github.com/owner/private-repo --github-token-env TEAM_GH_TOKEN
+export TEAM_GH_TOKEN=your_github_token
+ai-guard auth login --token-env TEAM_GH_TOKEN
+ai-guard scan https://github.com/owner/private-repo
 ```
+
+The scan runs only if your authenticated GitHub identity has access to that repository.
 
 ## 6.8 Verbose Logging (More Detail)
 
@@ -168,6 +197,20 @@ ai-guard --verbose scan ./src
 ```
 
 Use this when debugging failures.
+
+## 6.9 Interactive Repository Selection (Recommended)
+
+After login, you can select a repository from your accessible list directly in the terminal:
+
+```bash
+ai-guard scan-github
+```
+
+You can also scan directly by slug without typing full URL:
+
+```bash
+ai-guard scan-github --repo owner/repo --ref main --subdir src
+```
 
 ## 7. Report Formats
 

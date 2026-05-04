@@ -18,6 +18,7 @@ type ScanCommandOptions = {
   ref?: string;
   subdir?: string;
   githubTokenEnv?: string;
+  githubToken?: string;
 };
 
 async function readBaselineReport(path: string): Promise<AuditReport> {
@@ -39,6 +40,7 @@ export async function runScanCommand(
     ref: options.ref,
     subdir: options.subdir,
     githubTokenEnv: options.githubTokenEnv,
+    githubToken: options.githubToken,
   });
 
   logger.info(`Starting scan: ${resolvedTarget.displayTarget}`);

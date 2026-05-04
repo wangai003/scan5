@@ -10,6 +10,7 @@ export type ScanTargetOptions = {
   ref?: string;
   subdir?: string;
   githubTokenEnv?: string;
+  githubToken?: string;
 };
 
 export type ResolvedScanTarget = {
@@ -67,6 +68,7 @@ export async function resolveScanTarget(
   const target = withGitHubOverrides(githubTarget, options);
   const cloned = await cloneGitHubRepository(target, logger, {
     githubTokenEnv: options.githubTokenEnv,
+    githubToken: options.githubToken,
   });
   const scanPath = target.subdir ? await resolveSubdir(cloned.localPath, target.subdir) : cloned.localPath;
   return {

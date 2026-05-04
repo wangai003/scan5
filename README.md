@@ -109,6 +109,16 @@ GitHub scan with a custom token env var:
 ai-guard scan https://github.com/owner/private-repo --github-token-env TEAM_GH_TOKEN
 ```
 
+Authenticated GitHub workflow (recommended):
+
+```bash
+ai-guard auth login
+ai-guard repo list
+ai-guard scan-github
+```
+
+This flow limits repository selection to repositories accessible by the authenticated user.
+
 Verbose mode:
 
 ```bash

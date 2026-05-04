@@ -2,6 +2,13 @@
 
 import { Command } from "commander";
 import { printExamples, printQuickstart } from "./commands/examples";
+import {
+  runAuthLoginCommand,
+  runAuthLogoutCommand,
+  runAuthStatusCommand,
+  runRepoListCommand,
+  runScanGitHubCommand,
+} from "./commands/github";
 import { runScanCommand } from "./commands/scan";
 import { AppError, handleFatalError } from "./errors";
 import { createLogger } from "./logging/logger";
@@ -19,6 +26,25 @@ type ScanOptions = {
   ref?: string;
   subdir?: string;
   githubTokenEnv?: string;
+};
+
+type AuthLoginOptions = {
+  tokenEnv?: string;
+};
+
+type RepoListOptions = {
+  limit?: string;
+};
+
+type ScanGitHubOptions = {
+  repo?: string;
+  ref?: string;
+  subdir?: string;
+  html?: string;
+  json?: string;
+  sarif?: string;
+  baseline?: string;
+  ciDelta?: boolean;
 };
 
 async function main(argv: string[]): Promise<void> {
@@ -50,6 +76,58 @@ async function main(argv: string[]): Promise<void> {
       const options = program.opts<GlobalOptions>();
       const logger = createLogger(options.verbose ? "debug" : "info");
       await runScanCommand(targetPath, logger, commandOptions);
+    });
+
+  const auth = program.command("auth").description("Authenticate AI Guard with GitHub for secure repository scanning");
+
+  auth
+    .command("login")
+    .description("Sign in with GitHub (browser code flow) for authenticated repository selection and scanning")
+    .option("--token-env <name>", "Fallback: environment variable containing a GitHub token (for example GITHUB_TOKEN)")
+    .action(async (commandOptions: AuthLoginOptions) => {
+      await runAuthLoginCommand(commandOptions);
+    });
+
+  auth
+    .command("status")
+    .description("Show current stored GitHub authentication session")
+    .action(async () => {
+      await runAuthStatusCommand();
+    });
+
+  auth
+    .command("logout")
+    .description("Clear stored GitHub authentication session")
+    .action(async () => {
+      await runAuthLogoutCommand();
+    });
+
+  const repo = program.command("repo").description("Repository discovery for authenticated GitHub users");
+
+  repo
+    .command("list")
+    .description("List repositories accessible to the authenticated GitHub user")
+    .option("--limit <number>", "Maximum repositories to display (1-100)")
+    .action(async (commandOptions: RepoListOptions) => {
+      await runRepoListCommand(commandOptions);
+    });
+
+  program
+    .command("scan-github")
+    .alias("sg")
+    .description("Interactively select an authenticated GitHub repository and scan it")
+    .option("--repo <owner/repo>", "Repository slug to scan directly without interactive selection")
+    .option("--ref <ref>", "Scan a specific branch, tag, or ref")
+    .option("--subdir <path>", "Scan only a subdirectory inside the selected repository")
+    .option("--html <path>", "Write a professional HTML audit report to the given file path")
+    .option("--json <path>", "Write machine-readable JSON audit report to the given file path")
+    .option("--sarif <path>", "Write SARIF 2.1.0 report for code scanning tools")
+    .option("--baseline <path>", "Baseline JSON report used for delta comparison")
+    .option("--ci-delta", "Fail if baseline delta introduces any new high/critical issues", false)
+    .action(async (commandOptions: ScanGitHubOptions) => {
+      const options = program.opts<GlobalOptions>();
+      const logger = createLogger(options.verbose ? "debug" : "info");
+      await runScanGitHubCommand(logger, commandOptions);
     });
 
   program
@@ -91,6 +169,9 @@ Quick start:
 Examples:
   ai-guard scan ./src
   ai-guard scan https://github.com/owner/repo --ref main --subdir src
+  ai-guard auth login
+  ai-guard repo list
+  ai-guard scan-github
   ai-guard scan ./src --html reports/scan-report.html
 
 More examples:

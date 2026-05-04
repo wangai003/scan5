@@ -5,6 +5,8 @@ import { AppError } from "../../errors";
 import type { Logger } from "../../logging/logger";
 import { createTemporaryDirectory } from "../temp-dir";
 import type { GitHubRepoTarget } from "./repo-parser";
+import { readStoredGitHubAuth } from "./auth-store";
+import { assertGitHubRepoAccess } from "./api";
 
 export type ClonedRepository = {
   localPath: string;
@@ -13,6 +15,7 @@ export type ClonedRepository = {
 
 export type CloneGitHubRepositoryOptions = {
   githubTokenEnv?: string;
+  githubToken?: string;
 };
 
 function validateTokenEnvName(name: string): string {
@@ -30,7 +33,17 @@ function validateTokenEnvName(name: string): string {
   return trimmed;
 }
 
-function resolveGitHubToken(githubTokenEnv: string | undefined): { token: string | undefined; source: string } {
+async function resolveGitHubToken(
+  githubTokenEnv: string | undefined,
+  explicitToken?: string
+): Promise<{ token: string | undefined; source: string }> {
+  if (explicitToken) {
+    return {
+      token: explicitToken,
+      source: "explicit token",
+    };
+  }
+
   if (githubTokenEnv) {
     const envName = validateTokenEnvName(githubTokenEnv);
     return {
@@ -39,9 +52,25 @@ function resolveGitHubToken(githubTokenEnv: string | undefined): { token: string
     };
   }
 
+  const fromEnv = process.env.AI_GUARD_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
+  if (fromEnv) {
+    return {
+      token: fromEnv,
+      source: "AI_GUARD_GITHUB_TOKEN or GITHUB_TOKEN",
+    };
+  }
+
+  const stored = await readStoredGitHubAuth();
+  if (stored?.token) {
+    return {
+      token: stored.token,
+      source: "stored GitHub session",
+    };
+  }
+
   return {
-    token: process.env.AI_GUARD_GITHUB_TOKEN || process.env.GITHUB_TOKEN,
-    source: "AI_GUARD_GITHUB_TOKEN or GITHUB_TOKEN",
+    token: undefined,
+    source: "AI_GUARD_GITHUB_TOKEN, GITHUB_TOKEN, or stored GitHub session",
   };
 }
 
@@ -179,7 +208,18 @@ export async function cloneGitHubRepository(
   const repositoryPath = join(temporaryDirectory.path, "repo");
   await mkdir(repositoryPath, { recursive: true });
 
-  const { token, source } = resolveGitHubToken(options.githubTokenEnv);
+  const { token, source } = await resolveGitHubToken(options.githubTokenEnv, options.githubToken);
+
+  if (!token) {
+    await temporaryDirectory.cleanup();
+    throw new AppError(
+      "GITHUB_AUTH_REQUIRED",
+      `GitHub authentication is required for repository scans. Provide a token via ${source}.`,
+      2
+    );
+  }
+
+  await assertGitHubRepoAccess(target.owner, target.repo, token);
 
   try {
     await runGitClone(target, repositoryPath, logger, token, source);

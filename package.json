@@ -2,10 +2,23 @@
   "name": "@scan5/ai-guard",
   "version": "0.1.0",
   "description": "CLI-first AI security scanner",
+  "keywords": [
+    "cli",
+    "security",
+    "scanner",
+    "ai"
+  ],
+  "homepage": "https://github.com/wangai003/scan5#readme",
+  "bugs": {
+    "url": "https://github.com/wangai003/scan5/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wangai003/scan5.git"
+  },
   "license": "MIT",
+  "author": "scan5",
   "type": "commonjs",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -17,14 +30,14 @@
     },
     "./package.json": "./package.json"
   },
-  "publishConfig": {
-    "access": "public"
-  },
-  "engines": {
-    "node": ">=20"
-  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "bin": {
     "ai-guard": "dist/cli.js"
+  },
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
   },
   "files": [
     "dist"
@@ -52,17 +65,17 @@
     "scan": "node dist/cli.js scan",
     "prepare": "npm run build"
   },
-  "keywords": [
-    "cli",
-    "security",
-    "scanner",
-    "ai"
-  ],
   "dependencies": {
     "commander": "^12.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
